@@ -713,7 +713,7 @@ const MainScreen: FC<Props> = ({ prefsVersion, onOpenSettings, onOpenStats, onOp
         <div className="header-logo" onClick={() => setDebugOpen(true)} style={{ cursor: 'pointer' }}>
           lemma_
 
-          <span className="header-version">v1.327</span>
+          <span className="header-version">v1.33</span>
         </div>
         <div className="header-known" onClick={onOpenStats} style={{ cursor: 'pointer' }}>
           <span className="header-known-label">знаю слов:</span>
