@@ -56,11 +56,28 @@ export default function App() {
         const ae = document.activeElement as HTMLElement | null;
         const typing = !!ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.isContentEditable);
         const kb = Math.max(0, window.innerHeight - vv.height - Math.max(0, vv.offsetTop));
+        // Баг iOS standalone (viewport-fit=cover + black-translucent): layout-
+        // вьюпорт короче физического экрана на высоту статус-бара → внизу
+        // незакрашиваемая белая полоса, fixed-слои туда WebKit клипает. Лечится
+        // только IN-FLOW контентом: меряем разрыв (screen.height − innerHeight,
+        // только standalone+портрет, с клампом) и удлиняем .app на него.
+        const standalone = window.matchMedia('(display-mode: standalone)').matches
+          || (navigator as unknown as { standalone?: boolean }).standalone === true;
+        const portrait = window.matchMedia('(orientation: portrait)').matches;
+        const gap = standalone && portrait
+          ? Math.min(120, Math.max(0, screen.height - window.innerHeight))
+          : 0;
         if (typing && kb > 120) {
           root.style.setProperty('--app-h', `${Math.round(vv.height)}px`);
           root.style.setProperty('--kb-inset', `${Math.round(kb)}px`);
+          root.style.setProperty('--vp-gap', '0px');
+          root.style.setProperty('--vp-gap-pad', '0px');
         } else {
-          root.style.setProperty('--app-h', `${Math.round(window.innerHeight)}px`);
+          root.style.setProperty('--app-h', `${Math.round(window.innerHeight + gap)}px`);
+          root.style.setProperty('--vp-gap', `${Math.round(gap)}px`);
+          // Когда удлиняемся до физического низа — home-индикатору нужен зазор
+          // (env(safe-area-inset-bottom) в этом баге может отдавать 0).
+          root.style.setProperty('--vp-gap-pad', gap > 0 ? '28px' : '0px');
           root.style.removeProperty('--kb-inset');
         }
       });

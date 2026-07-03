@@ -36,6 +36,10 @@
      реальную видимую высоту (visualViewport) — см. App.tsx. */
   --app-h: 100dvh;
   --kb-inset: 0px;
+  /* Разрыв «сдвинутого вьюпорта» iOS standalone (JS, App.tsx) + зазор под
+     home-индикатор, когда .app удлиняется до физического низа экрана. */
+  --vp-gap: 0px;
+  --vp-gap-pad: 0px;
   /* Фон со скан-текстурой — переиспользуем на html и #root, чтобы даже при
      любых расхождениях высоты не появлялась голая белая область снизу. */
   --bg-scanlines:
@@ -65,7 +69,11 @@
 }
 
 html, body {
-  height: 100%;
+  /* min-height (не height!): в iOS-standalone-баге «сдвинутого вьюпорта»
+     документ должен уметь вырасти НИЖЕ вьюпорта (in-flow), чтобы закрасить
+     белую полосу — fixed-слои WebKit туда клипает. Контент (#root высотой
+     --app-h = innerHeight + gap) растягивает body/html на весь экран. */
+  min-height: 100%;
   overflow: hidden;
   overscroll-behavior: none;
   /* Фон со скан-текстурой на html — покрывает весь экран, включая
@@ -86,8 +94,9 @@ body {
 }
 
 #root {
-  /* Высота = реально измеренная высота вьюпорта (JS ставит --app-h из
-     window.innerHeight; см. App.tsx). 100dvh — только фолбэк до старта JS. */
+  /* Высота = реально измеренная высота (JS ставит --app-h из innerHeight +
+     обнаруженный разрыв standalone-вьюпорта; см. App.tsx). 100dvh — только
+     фолбэк до старта JS. */
   height: var(--app-h, 100dvh);
   background: var(--bg-scanlines);
   background-color: var(--bg);
@@ -229,17 +238,12 @@ button {
 
 /* App shell */
 .app {
-  /* Пиним приложение к вьюпорту через fixed top/bottom, а не height:100dvh —
-     на iOS `bottom: 0` fixed надёжнее достаёт до реального низа экрана, чем
-     единицы vh/dvh (которые на некоторых устройствах короче экрана → пустая
-     полоса снизу). Клавиатура поджимает через --kb-inset (см. App.tsx).
-     Центрируем left/right+margin auto (без transform — иначе он бы стал
-     containing-block для fixed-модалок). */
-  position: fixed;
-  top: 0;
-  bottom: var(--kb-inset, 0px);
-  left: 0;
-  right: 0;
+  /* In-flow (НЕ fixed!): в iOS-standalone-баге вьюпорт короче экрана, и
+     fixed-слои клипаются по его нижней границе — до белой полосы дотягивается
+     только обычный поток. Высота задаётся JS: innerHeight + обнаруженный
+     разрыв (= до физического низа экрана); см. App.tsx. */
+  position: relative;
+  height: var(--app-h, 100dvh);
   margin: 0 auto;
   width: 100%;
   max-width: 480px;
@@ -247,7 +251,9 @@ button {
   flex-direction: column;
   overflow: hidden;
   padding-top: var(--safe-top);
-  padding-bottom: var(--safe-bottom);
+  /* Зазор под home-индикатор: env() в баге может отдавать 0 → JS даёт
+     --vp-gap-pad (28px), когда удлиняемся до физического низа. */
+  padding-bottom: max(var(--safe-bottom), var(--vp-gap-pad, 0px));
   /* Собственный фон-текстура: заполняет и padding-bottom (safe-area home-
      индикатора) — иначе снизу видна голая белая полоса. Фон элемента красит и
      область под padding. */
@@ -1608,6 +1614,17 @@ button {
 .debug-btn.danger {
   border-color: var(--accent-red);
   color: var(--accent-red);
+}
+
+/* Диагностика вьюпорта в дебаг-панели (полоса снизу на iPhone 17 Air и т.п.) */
+.debug-viewport {
+  margin-top: 14px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--text-muted);
+  text-align: left;
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 /* ── Long-press archive ──────────────────────────────────────────────────── */
